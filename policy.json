@@ -1,0 +1,15 @@
+{
+  "deckyLoader": "v4.0.0",
+  "author": "MatthewJohnstonDev",
+  "python": "3.11",
+  "maxZipMB": 25,
+  "knownFlags": ["root", "debug"],
+  "dependencies": {
+    "@decky/api": "^1.2.0",
+    "@decky/ui": "^5.0.4",
+    "react": "19.1.x",
+    "@types/react": "19.1.x"
+  },
+  "requiredScripts": ["typecheck", "test", "build", "package", "check"],
+  "gitignore": ["node_modules", "dist", "build", "test-builds", "__pycache__"]
+}

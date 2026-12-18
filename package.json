@@ -1,0 +1,22 @@
+{
+  "name": "decky-plugin-kit",
+  "version": "0.1.0",
+  "description": "Shared packaging, verification and deploy tooling for Decky Loader plugins.",
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "decky-kit": "bin/decky-kit.mjs"
+  },
+  "files": [
+    "bin",
+    "lib",
+    "policy.json",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=22.2"
+  },
+  "scripts": {
+    "test": "node --test \"test/*.test.mjs\""
+  }
+}
