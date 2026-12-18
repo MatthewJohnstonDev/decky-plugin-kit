@@ -5,6 +5,7 @@ import { loadProject } from "../lib/project.mjs";
 import { pack } from "../lib/pack.mjs";
 import { check, verifyAndPrint } from "../lib/check.mjs";
 import { deploy, rollback } from "../lib/deploy.mjs";
+import { syncAgents } from "../lib/agents.mjs";
 import { KitError, red } from "../lib/report.mjs";
 
 const HELP = `decky-kit — build, verify and deploy Decky Loader plugins
@@ -31,11 +32,16 @@ Usage: decky-kit <command> [options]   (run from a plugin's folder)
     --plugins-dir <dir>  Install somewhere else (default ~/homebrew/plugins).
     --no-restart         Do not restart plugin_loader.
     --force              Install even if the same plugin exists under another folder.
+    --sudo-password-file <file>
+                         Read the sudo password from a file (for agents without a terminal).
     --dry-run            Print what would run.
 
   rollback               Restore the copy deploy replaced most recently.
     --backup <file>      Restore this backup instead.
-    --host, --plugins-dir, --no-restart, --dry-run   As for deploy.
+    --host, --plugins-dir, --no-restart, --dry-run, --sudo-password-file   As for deploy.
+
+  agents                 Create or update AGENTS.md's shared section (from the kit's template)
+                         and make CLAUDE.md import AGENTS.md.
 `;
 
 const { positionals, values } = parseArgs({
@@ -52,6 +58,7 @@ const { positionals, values } = parseArgs({
     force: { type: "boolean" },
     "dry-run": { type: "boolean" },
     backup: { type: "string" },
+    "sudo-password-file": { type: "string" },
     help: { type: "boolean", short: "h" },
   },
 });
@@ -67,6 +74,7 @@ const deployOpts = {
   force: values.force,
   dryRun: values["dry-run"],
   backup: values.backup,
+  sudoPasswordFile: values["sudo-password-file"],
 };
 
 async function main() {
@@ -97,6 +105,11 @@ async function main() {
     case "rollback":
       rollback(loadProject(), deployOpts);
       break;
+    case "agents": {
+      const changed = syncAgents(loadProject());
+      console.log(changed.length ? `Updated ${changed.join(" and ")}.` : "AGENTS.md and CLAUDE.md are up to date.");
+      break;
+    }
     default:
       throw new KitError(`Unknown command "${command}". Run decky-kit --help.`);
   }

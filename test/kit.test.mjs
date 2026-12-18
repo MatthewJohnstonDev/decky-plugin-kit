@@ -8,7 +8,8 @@ import { readZip, writeZip } from "../lib/zip.mjs";
 import { loadProject } from "../lib/project.mjs";
 import { pack } from "../lib/pack.mjs";
 import { checkPython, verifyProject, verifyZip } from "../lib/verify.mjs";
-import { deploy, rollback } from "../lib/deploy.mjs";
+import { assertSudoUsable, deploy, rollback } from "../lib/deploy.mjs";
+import { agentsProblems, syncAgents } from "../lib/agents.mjs";
 
 const BUNDLE = `const manifest = {"name":"Fixture Plugin"};\nconst API_VERSION = 3;\nvar index = () => {};\nexport { index as default };\n`;
 
@@ -99,6 +100,7 @@ test("package refuses a bundle older than its sources", () => {
 
 test("a clean plugin verifies with no errors or warnings", () => {
   const project = loadProject(fixture());
+  syncAgents(project);
   const findings = [...verifyZip(pack(project).zipPath, project), ...verifyProject(project)];
   assert.deepEqual(findings, []);
 });
@@ -195,4 +197,51 @@ test("deploy installs, backs up the previous copy, and rollback restores it", as
     console.log = log;
     delete process.env.DECKY_KIT_BACKUP_DIR;
   }
+});
+
+test("agents creates AGENTS.md and CLAUDE.md, and is idempotent", () => {
+  const root = fixture();
+  const project = loadProject(root);
+  assert.equal(agentsProblems(project).length, 2);
+  assert.deepEqual(syncAgents(project), ["AGENTS.md", "CLAUDE.md"]);
+  const agents = fs.readFileSync(path.join(root, "AGENTS.md"), "utf8");
+  assert.match(agents, /^# Agent instructions: Fixture Plugin\n/);
+  assert.match(agents, /~\/homebrew\/logs\/fixture-plugin\//, "slug placeholder is filled in");
+  assert.ok(!agents.includes("{{"), "no unfilled placeholders");
+  assert.equal(fs.readFileSync(path.join(root, "CLAUDE.md"), "utf8"), "@AGENTS.md\n");
+  assert.deepEqual(agentsProblems(project), []);
+  assert.deepEqual(syncAgents(project), []);
+});
+
+test("agents refreshes only the managed section and keeps plugin notes", () => {
+  const root = fixture({ files: { "CLAUDE.md": "# Notes\nKeep me.\n" } });
+  const project = loadProject(root);
+  syncAgents(project);
+  const file = path.join(root, "AGENTS.md");
+  const edited = fs.readFileSync(file, "utf8").replace("## How to work on this plugin", "## Stale heading") + "\nPlugin-specific rule.\n";
+  fs.writeFileSync(file, edited);
+  assert.ok(codes(verifyProject(project), "warn").includes("POLICY_AGENTS"));
+  assert.ok(codes(verifyProject(project, { strict: true })).includes("POLICY_AGENTS"));
+  syncAgents(project);
+  const refreshed = fs.readFileSync(file, "utf8");
+  assert.ok(refreshed.includes("## How to work on this plugin") && !refreshed.includes("Stale heading"));
+  assert.ok(refreshed.endsWith("\nPlugin-specific rule.\n"));
+  assert.equal(fs.readFileSync(path.join(root, "CLAUDE.md"), "utf8"), "# Notes\nKeep me.\n\n@AGENTS.md\n");
+});
+
+test("agents adds the managed section to an existing AGENTS.md", () => {
+  const root = fixture({ files: { "AGENTS.md": "# Repository Instructions\n\nOld notes.\n" } });
+  syncAgents(loadProject(root));
+  const text = fs.readFileSync(path.join(root, "AGENTS.md"), "utf8");
+  assert.match(text, /^# Repository Instructions\n\n<!-- decky-kit:begin[\s\S]*<!-- decky-kit:end -->\n\nOld notes\.\n$/);
+});
+
+test("deploy fails early when sudo cannot prompt for a password", () => {
+  assert.throws(() => assertSudoUsable({ isTTY: false, sudoWithoutPassword: () => false }), /no terminal/);
+  assert.doesNotThrow(() => assertSudoUsable({ isTTY: true, sudoWithoutPassword: () => false }));
+  assert.doesNotThrow(() => assertSudoUsable({ isTTY: false, sudoWithoutPassword: () => true }));
+  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "decky-kit-pw-")), "pw");
+  assert.throws(() => assertSudoUsable({ sudoPasswordFile: file, isTTY: false }), /does not exist/);
+  fs.writeFileSync(file, "x\n");
+  assert.doesNotThrow(() => assertSudoUsable({ sudoPasswordFile: file, isTTY: false, sudoWithoutPassword: () => false }));
 });

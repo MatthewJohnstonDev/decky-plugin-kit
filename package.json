@@ -11,6 +11,7 @@
     "bin",
     "lib",
     "policy.json",
+    "templates",
     "README.md"
   ],
   "engines": {

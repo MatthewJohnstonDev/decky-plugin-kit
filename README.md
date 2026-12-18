@@ -35,11 +35,31 @@ Then use these scripts in the plugin's `package.json`:
 | `npm run deploy` | Builds, packages and verifies a test build, installs it into `~/homebrew/plugins/<slug>`, restarts `plugin_loader` and shows errors from the plugin's new backend log. Asks for your sudo password. |
 | `npm run deploy -- --host deck@steamdeck` | Same, on another Deck over SSH. |
 | `npx decky-kit rollback` | Puts back the copy that the last deploy replaced. Add `--host` for a remote Deck. |
+| `npx decky-kit agents` | Creates or updates the shared section of `AGENTS.md` and makes `CLAUDE.md` import it. |
 
 `deploy` saves the installed folder to `~/.cache/decky-kit/backups/` first and keeps the last 5 per plugin. It refuses to install if
 the same plugin name is already installed under another folder, since Decky would load both. Plugin settings and data in
 `~/homebrew/settings` and `~/homebrew/data` are never touched. Use `--dry-run` to see the commands, or `--no-restart` to skip the
 restart.
+
+Deploy needs sudo. With no terminal to type a password into, for example when an AI agent runs it, deploy stops before
+building and says so. An agent with a private secret prompt can pass the password file:
+`npm run deploy -- --sudo-password-file <file>`.
+
+## Agent instructions
+
+Every plugin has an `AGENTS.md`, which Codex, opencode and others read, and a `CLAUDE.md` that imports it with
+`@AGENTS.md` for Claude Code. `AGENTS.md` has two parts:
+
+- **A shared section** between `<!-- decky-kit:begin -->` and `<!-- decky-kit:end -->`. It is generated from
+  [`templates/agents-shared.md`](templates/agents-shared.md) with the plugin's name and slug filled in, and covers the
+  change loop (implement → `npm run check` → `npm run deploy` → hand-over report with a Deck test checklist),
+  deploying with sudo, guardrails, releases and debugging.
+- **The plugin's own section** below it: layout, plugin-specific rules and what to test on the Deck.
+
+To change the shared rules, edit the template, tag a new kit version, bump it in each plugin and run
+`npx decky-kit agents` there. Until then, `check` reports `POLICY_AGENTS` (an error in strict plugins), so a plugin's
+instructions can't silently fall behind.
 
 ## What verify checks
 
@@ -64,7 +84,7 @@ drift**.
 ## Policy
 
 `policy.json` describes the target environment: Decky Loader v4.0.0 (`@decky/api ^1.2.0`, `@decky/ui ^5.0.4`, React 19.1), the
-expected `plugin.json` author, the standard npm scripts, `.gitignore` entries, strict TypeScript and no `--legacy-peer-deps`. Drift
+expected `plugin.json` author, the standard npm scripts, `.gitignore` entries, strict TypeScript, no `--legacy-peer-deps`, and up-to-date agent instructions. Drift
 is a warning. Once a plugin is clean, set `"decky": { "strict": true }` in its `package.json` so drift fails `check` from then on.
 
 When Decky Loader updates, change `policy.json` once, tag a new kit version, and bump the kit in each plugin. Every plugin's
