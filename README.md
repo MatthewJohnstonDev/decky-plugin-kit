@@ -35,7 +35,7 @@ Then use these scripts in the plugin's `package.json`:
 | `npm run deploy` | Builds, packages and verifies a test build, installs it into `~/homebrew/plugins/<slug>`, restarts `plugin_loader` and shows errors from the plugin's new backend log. Asks for your sudo password. |
 | `npm run deploy -- --host deck@steamdeck` | Same, on another Deck over SSH. |
 | `npx decky-kit rollback` | Puts back the copy that the last deploy replaced. Add `--host` for a remote Deck. |
-| `npx decky-kit agents` | Creates or updates the shared section of `AGENTS.md` and makes `CLAUDE.md` import it. |
+| `npx decky-kit agents` | Creates or updates the shared section of `AGENTS.md` and makes `CLAUDE.md` and `GEMINI.md` import it. |
 
 `deploy` saves the installed folder to `~/.cache/decky-kit/backups/` first and keeps the last 5 per plugin. It refuses to install if
 the same plugin name is already installed under another folder, since Decky would load both. Plugin settings and data in
@@ -48,8 +48,16 @@ building and says so. An agent with a private secret prompt can pass the passwor
 
 ## Agent instructions
 
-Every plugin has an `AGENTS.md`, which Codex, opencode and others read, and a `CLAUDE.md` that imports it with
-`@AGENTS.md` for Claude Code. `AGENTS.md` has two parts:
+Every plugin has one set of instructions in `AGENTS.md`. Each tool finds it like this:
+
+| Tool | How it gets the instructions |
+| --- | --- |
+| Codex, opencode, Antigravity (`agy`) | Read `AGENTS.md` directly |
+| Claude Code | `CLAUDE.md` contains `@AGENTS.md`, which imports it |
+| Gemini CLI | `GEMINI.md` contains `@AGENTS.md`, which imports it |
+
+Antigravity also reads `GEMINI.md`, but its include syntax is `@[label](path)`. The `@AGENTS.md` line is plain text
+to it, so the instructions aren't loaded twice. `AGENTS.md` has two parts:
 
 - **A shared section** between `<!-- decky-kit:begin -->` and `<!-- decky-kit:end -->`. It is generated from
   [`templates/agents-shared.md`](templates/agents-shared.md) with the plugin's name and slug filled in, and covers the

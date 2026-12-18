@@ -199,16 +199,17 @@ test("deploy installs, backs up the previous copy, and rollback restores it", as
   }
 });
 
-test("agents creates AGENTS.md and CLAUDE.md, and is idempotent", () => {
+test("agents creates AGENTS.md, CLAUDE.md and GEMINI.md, and is idempotent", () => {
   const root = fixture();
   const project = loadProject(root);
-  assert.equal(agentsProblems(project).length, 2);
-  assert.deepEqual(syncAgents(project), ["AGENTS.md", "CLAUDE.md"]);
+  assert.equal(agentsProblems(project).length, 3);
+  assert.deepEqual(syncAgents(project), ["AGENTS.md", "CLAUDE.md", "GEMINI.md"]);
   const agents = fs.readFileSync(path.join(root, "AGENTS.md"), "utf8");
   assert.match(agents, /^# Agent instructions: Fixture Plugin\n/);
   assert.match(agents, /~\/homebrew\/logs\/fixture-plugin\//, "slug placeholder is filled in");
   assert.ok(!agents.includes("{{"), "no unfilled placeholders");
   assert.equal(fs.readFileSync(path.join(root, "CLAUDE.md"), "utf8"), "@AGENTS.md\n");
+  assert.equal(fs.readFileSync(path.join(root, "GEMINI.md"), "utf8"), "@AGENTS.md\n");
   assert.deepEqual(agentsProblems(project), []);
   assert.deepEqual(syncAgents(project), []);
 });

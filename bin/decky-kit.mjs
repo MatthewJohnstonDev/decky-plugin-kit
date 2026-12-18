@@ -41,7 +41,7 @@ Usage: decky-kit <command> [options]   (run from a plugin's folder)
     --host, --plugins-dir, --no-restart, --dry-run, --sudo-password-file   As for deploy.
 
   agents                 Create or update AGENTS.md's shared section (from the kit's template)
-                         and make CLAUDE.md import AGENTS.md.
+                         and make CLAUDE.md and GEMINI.md import AGENTS.md.
 `;
 
 const { positionals, values } = parseArgs({
